@@ -69,9 +69,20 @@
   let ballDragged = false; // el "click" que sigue a un arrastre no cuenta
   document.getElementById('toggle').addEventListener('click', () => {
     if (ballDragged) return;
-    document.body.classList.toggle('collapsed');
-    fitWindow();
+    setCollapsed(!document.body.classList.contains('collapsed'));
   });
+  let reopenTimer = null;
+  function setCollapsed(on){
+    clearTimeout(reopenTimer); // tocar la bola cancela la reapertura automática
+    document.body.classList.toggle('collapsed', on);
+    fitWindow();
+  }
+  // Tras tu jugada se quita un momento, para que la hagas en el tablero de atrás.
+  const REOPEN_MS = 2000;
+  function stepAside(){
+    setCollapsed(true);
+    reopenTimer = setTimeout(setCollapsed, REOPEN_MS, false);
+  }
   fitWindow();
 </script>
 <script id="engine">
@@ -282,6 +293,7 @@
     started = true; selected = -1; targets = []; hint = null;
     $('board').classList.add('started');
     askHint();
+    if (state.turn === (flipped ? 'w' : 'b')) stepAside(); // la jugada fue tuya
   }
 
   // Solo se recomienda en tu turno.
