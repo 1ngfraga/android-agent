@@ -1,1 +1,107 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prueba exitosa</title></head><body style="background:#123b28;color:white;font-family:system-ui;text-align:center;padding:40px"><h1>¡Hola, Fraga!</h1><p>ChatGPT acaba de modificar este archivo en tu Android.</p><p>Prueba de sincronización #2</p></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17191c">
+<title>Ajedrez · Demo</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #17191c; color: #e8e9eb; font: 13px system-ui, sans-serif; }
+  .strip { display: flex; align-items: stretch; width: 100%; max-width: 440px; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  select, button, .recommendation {
+    margin: 0; border: 0; border-right: 1px solid #383b40;
+    border-bottom: 1px solid #383b40; border-radius: 0;
+    min-width: 0; min-height: 36px; height: 36px; padding: 0 3px;
+    background: #24272b; color: #e8e9eb; font: inherit; font-weight: 600;
+    text-align: center; touch-action: manipulation;
+  }
+  select { appearance: none; -webkit-appearance: none; text-align-last: center; cursor: pointer; }
+  select:focus-visible, button:focus-visible { outline: 2px solid #9ea7b5; outline-offset: -2px; }
+  select:disabled, button:disabled { color: #73777c; cursor: default; }
+  #color { flex: 0.85; max-width: 48px; font-size: 18px; }
+  #file, #rank { flex: 0.8; max-width: 48px; font-size: 15px; }
+  #destination { flex: 1.55; min-width: 48px; }
+  #go, #done { flex: 0.85; min-width: 36px; max-width: 68px; background: #34483e; color: #c9efda; }
+  #go:disabled { background: #282e2a; color: #747d77; }
+  .recommendation { flex: 1; display: flex; align-items: center; justify-content: center; white-space: nowrap; color: #c9efda; font-size: 15px; letter-spacing: .2px; }
+  .mock { font-size: 9px; color: #90969c; font-weight: 400; margin-left: 6px; }
+  @media (max-width: 190px) { #color, #file, #rank { flex: 0.7; } #destination { min-width: 35px; } select, button { padding: 0 1px; font-size: 11px; } .mock { display: none; } }
+</style>
+</head>
+<body>
+<div class="strip" id="input">
+  <select id="color" aria-label="Color que mueve">
+    <option value="w">⚪</option>
+    <option value="b">⚫</option>
+  </select>
+  <select id="file" aria-label="Letra de la casilla de origen">
+    <option value="">a–h</option>
+    <option>a</option><option>b</option><option>c</option><option>d</option>
+    <option>e</option><option>f</option><option>g</option><option>h</option>
+  </select>
+  <select id="rank" aria-label="Número de la casilla de origen">
+    <option value="">1–8</option>
+    <option>1</option><option>2</option><option>3</option><option>4</option>
+    <option>5</option><option>6</option><option>7</option><option>8</option>
+  </select>
+  <select id="destination" aria-label="Casillas de destino simuladas" disabled><option value="">Destino</option></select>
+  <button id="go" disabled>GO</button>
+</div>
+<div class="strip" id="result" hidden>
+  <output class="recommendation" id="recommendation" aria-live="polite"></output>
+  <button id="done">LISTO</button>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  const color = $('color'), file = $('file'), rank = $('rank'), destination = $('destination');
+  const go = $('go'), done = $('done'), input = $('input'), result = $('result');
+  // Datos ilustrativos: no representan movimientos legales ni una partida real.
+  const mockDestinations = {
+    e2:['e3','e4'], d2:['d3','d4'], g1:['f3','h3'], b1:['a3','c3'],
+    e7:['e6','e5'], d7:['d6','d5'], g8:['f6','h6'], b8:['a6','c6'],
+    f1:['e2','d3','c4','b5','a6'], c1:['d2','e3','f4','g5','h6'],
+    f8:['e7','d6','c5','b4','a3'], c8:['d7','e6','f5','g4','h3'],
+    e4:['e5','d5','f5'], c4:['c5','d5','b5'], f3:['g5','e5','d4','h4','g1']
+  };
+  const mockReplies = {w:['e7 → e5','g8 → f6','b8 → c6','d7 → d5'],b:['e2 → e4','g1 → f3','b1 → c3','d2 → d4']};
+  let round = 0;
+  function refresh(){
+    const origin = file.value + rank.value;
+    const ready = Boolean(file.value && rank.value);
+    destination.replaceChildren(new Option('Destino',''));
+    if(ready) {
+      const options = mockDestinations[origin] || ['c4','e5','f6'].filter(s => s !== origin);
+      for(const square of options) destination.add(new Option(square,square));
+    }
+    destination.disabled = !ready;
+    go.disabled = true;
+  }
+  file.addEventListener('change', refresh);
+  rank.addEventListener('change', refresh);
+  destination.addEventListener('change', () => { go.disabled = !destination.value; });
+  go.addEventListener('click', () => {
+    if(go.disabled) return;
+    const reply = mockReplies[color.value][round % mockReplies[color.value].length];
+    $('recommendation').replaceChildren(document.createTextNode(reply));
+    const label = document.createElement('span');
+    label.className = 'mock';
+    label.textContent = 'SIM.';
+    $('recommendation').append(label);
+    color.hidden = true;
+    input.hidden = true;
+    result.hidden = false;
+    round++;
+  });
+  done.addEventListener('click', () => {
+    file.value = '';
+    rank.value = '';
+    refresh();
+    result.hidden = true;
+    input.hidden = false;
+  });
+  refresh();
+</script>
+</body>
+</html>
