@@ -3,112 +3,294 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#17191c">
-<title>Ajedrez · Demo</title>
+<title>Ajedrez</title>
 <style>
+  :root { --ink: #000; --paper: rgba(255, 255, 255, .8); } /* .8 = opacidad del fondo */
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: transparent !important; color: #e8e9eb; font: 13px system-ui, sans-serif; }
-  /* Borde que marca el área completa de la ventana; no bloquea los toques. */
-  body::after { content: ""; position: fixed; inset: 0; border: 1px solid #90969c; pointer-events: none; }
-  .strip { display: flex; align-items: stretch; width: 100%; max-width: 440px; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
-  button, .recommendation {
-    margin: 0; border: 0; border-right: 1px solid #383b40;
-    border-bottom: 1px solid #383b40; border-radius: 0;
-    min-width: 0; min-height: 36px; height: 36px; padding: 0 3px;
-    background: #24272b; color: #e8e9eb; font: inherit; font-weight: 600;
-    text-align: center; touch-action: manipulation;
+  html, body { height: 100%; margin: 0; background: transparent; }
+  body { display: flex; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: 700 13px/1 system-ui, sans-serif; overflow: hidden; }
+  button {
+    margin: 0; padding: 0; border: 0 solid var(--ink); border-radius: 0; min-width: 0;
+    background: none; color: inherit; font: inherit; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    appearance: none; -webkit-appearance: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   }
-  button { appearance: none; -webkit-appearance: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-  button:active:not(:disabled) { background: #484d53; }
-  button:focus-visible { outline: 2px solid #9ea7b5; outline-offset: -2px; }
-  button:disabled { color: #73777c; cursor: default; }
-  #color { flex: 0 0 13px; display: flex; align-items: center; justify-content: center; padding: 0; }
-  /* Switch de color: arriba negras, abajo blancas; solo se rellena la mitad activa. */
-  .switch { width: 9px; height: 18px; border: 1px solid #90969c; }
+  button:active:not(:disabled) { background: rgba(0, 0, 0, .3); }
+  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #move { flex: 1; min-height: 0; display: flex; }
+  #pieces { flex: 0 0 44%; display: flex; border-top: 1px solid var(--ink); }
+  #go { flex: 0 0 20%; border-left-width: 1px; }
+
+  /* Switch de color: arriba negras, abajo blancas. Solo antes de la primera jugada. */
+  #color { flex: 0 0 13px; border-right-width: 1px; }
+  .switch { width: 9px; height: 18px; border: 1px solid var(--ink); background: #999; }
   .switch::before { content: ""; display: block; width: 100%; height: 50%; background: #fff; transform: translateY(100%); }
   .black .switch::before { background: #000; transform: none; }
-  #file, #rank { flex: 0.8; max-width: 48px; font-size: 15px; }
-  #destination { flex: 1.55; min-width: 48px; }
-  #go, #done { flex: 0.85; min-width: 36px; max-width: 68px; background: #34483e; color: #c9efda; }
-  #go:disabled { background: #282e2a; color: #747d77; }
-  .recommendation { flex: 1; display: flex; align-items: center; justify-content: center; white-space: nowrap; color: #c9efda; font-size: 15px; letter-spacing: .2px; }
-  .mock { font-size: 9px; color: #90969c; font-weight: 400; margin-left: 6px; }
-  @media (max-width: 190px) { #file, #rank { flex: 0.7; } #destination { min-width: 30px; } #go { min-width: 30px; } button { padding: 0 1px; font-size: 11px; } .mock { display: none; } }
+
+  #origin, #destination { flex: 1; gap: 3px; }
+  #destination { border-left-width: 1px; }
+  #color + #origin { border-left: 0; }
+  /* Jugada recomendada: colores invertidos. */
+  .hint #origin, .hint #destination { background: var(--ink); color: #fff; }
+  .hint #destination { border-left-color: #fff; }
+
+  .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-width: 32px; }
+  .dots i { width: 3px; height: 3px; border: 1px solid currentColor; }
+  .dots i.on { background: currentColor; }
+  .dots.many i { width: 2px; height: 2px; border: 0; background: currentColor; opacity: .3; }
+  .dots.many i.on { opacity: 1; }
+
+  #pieces button { flex: 1; }
+  #pieces button + button { border-left-width: 1px; }
+  #pieces button.on { background: var(--ink); color: #fff; }
+  #pieces button:disabled { opacity: .2; }
+  #pieces svg { width: 9px; height: 13px; fill: currentColor; }
 </style>
 </head>
 <body>
-<div class="strip" id="input">
-  <button id="color" type="button" aria-label="Color que mueve: blancas"><span class="switch"></span></button>
-  <button id="file" type="button" aria-label="Letra de origen">a</button>
-  <button id="rank" type="button" aria-label="Número de origen">1</button>
-  <button id="destination" type="button" aria-label="Destino simulado"></button>
-  <button id="go" type="button">GO</button>
+<div id="main">
+  <div id="move">
+    <button id="color" type="button"><span class="switch"></span></button>
+    <button id="origin" type="button"><span></span><span class="dots"></span></button>
+    <button id="destination" type="button"><span></span><span class="dots"></span></button>
+  </div>
+  <div id="pieces">
+    <button type="button" data-piece="p" aria-label="Peón"><svg viewBox="0 0 9 13"><circle cx="4.5" cy="6.5" r="4"/></svg></button>
+    <button type="button" data-piece="r" aria-label="Torre"><svg viewBox="0 0 9 13"><path d="M1 1.5h7v10h-7z"/></svg></button>
+    <button type="button" data-piece="n" aria-label="Caballo"><svg viewBox="0 0 9 13"><path d="M7.4 4.4A3.2 3.2 0 1 0 7.4 8.6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
+    <button type="button" data-piece="b" aria-label="Alfil"><svg viewBox="0 0 9 13"><rect x="1" y="1" width="7" height="11" rx="3.5"/></svg></button>
+    <button type="button" data-piece="q" aria-label="Dama"><svg viewBox="0 0 9 13"><path d="M7 1.5v10a5 5 0 0 1 0-10z"/></svg></button>
+    <button type="button" data-piece="k" aria-label="Rey"><svg viewBox="0 0 9 13"><path d="M2 1.5v10a5 5 0 0 0 0-10z"/></svg></button>
+  </div>
 </div>
-<div class="strip" id="result" hidden>
-  <output class="recommendation" id="recommendation" aria-live="polite"></output>
-  <button id="done">LISTO</button>
-</div>
+<button id="go" type="button" aria-label="Confirmar jugada"></button>
+
+<script id="engine">
+  // Reglas. Casillas 0..63 (a1=0, h8=63); piezas como 'wp', 'bk'.
+  const NAMES = [...Array(64).keys()].map(i => 'abcdefgh'[i % 8] + (1 + (i >> 3)));
+  const DIAGONAL = [[1,1],[1,-1],[-1,1],[-1,-1]], STRAIGHT = [[1,0],[-1,0],[0,1],[0,-1]];
+  const KNIGHT = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+  const STEPS = {b: DIAGONAL, r: STRAIGHT, q: [...STRAIGHT, ...DIAGONAL], k: [...STRAIGHT, ...DIAGONAL], n: KNIGHT};
+  const other = side => side === 'w' ? 'b' : 'w';
+
+  function initialState(){
+    const board = Array(64).fill(null);
+    [...'rnbqkbnr'].forEach((p, f) => {
+      board[f] = 'w' + p; board[8 + f] = 'wp'; board[48 + f] = 'bp'; board[56 + f] = 'b' + p;
+    });
+    return {board, turn: 'w', castling: 'KQkq', ep: -1};
+  }
+
+  // Casilla a (df, dr) de distancia, o -1 si sale del tablero.
+  function offset(square, df, dr){
+    const f = square % 8 + df, r = (square >> 3) + dr;
+    return f < 0 || f > 7 || r < 0 || r > 7 ? -1 : r * 8 + f;
+  }
+
+  function attacked(board, square, by){
+    const back = by === 'w' ? -1 : 1;
+    for (const df of [-1, 1]) {
+      const s = offset(square, df, back);
+      if (s >= 0 && board[s] === by + 'p') return true;
+    }
+    for (const [df, dr] of KNIGHT) {
+      const s = offset(square, df, dr);
+      if (s >= 0 && board[s] === by + 'n') return true;
+    }
+    for (const [df, dr] of STEPS.q) {
+      let s = offset(square, df, dr), distance = 1;
+      while (s >= 0 && !board[s]) { s = offset(s, df, dr); distance++; }
+      if (s < 0 || board[s][0] !== by) continue;
+      const p = board[s][1];
+      if (p === 'q' || p === (df && dr ? 'b' : 'r') || (p === 'k' && distance === 1)) return true;
+    }
+    return false;
+  }
+
+  function inCheck(state, side){
+    return attacked(state.board, state.board.indexOf(side + 'k'), other(side));
+  }
+
+  // Movimientos sin comprobar si el propio rey queda en jaque.
+  function pseudoMoves({board, turn, castling, ep}){
+    const moves = [], add = (from, to) => moves.push({from, to});
+    for (let from = 0; from < 64; from++) {
+      if (!board[from] || board[from][0] !== turn) continue;
+      const p = board[from][1];
+      if (p === 'p') {
+        const up = turn === 'w' ? 1 : -1, one = offset(from, 0, up);
+        if (one >= 0 && !board[one]) {
+          const two = offset(one, 0, up);
+          if (from >> 3 === (turn === 'w' ? 1 : 6) && !board[two]) add(from, two);
+          add(from, one);
+        }
+        for (const df of [-1, 1]) {
+          const to = offset(from, df, up);
+          if (to >= 0 && (board[to] ? board[to][0] !== turn : to === ep)) add(from, to);
+        }
+        continue;
+      }
+      for (const [df, dr] of STEPS[p]) {
+        let to = offset(from, df, dr);
+        while (to >= 0) {
+          if (board[to] && board[to][0] === turn) break;
+          add(from, to);
+          if (board[to] || p === 'k' || p === 'n') break;
+          to = offset(to, df, dr);
+        }
+      }
+      if (p === 'k') {
+        const enemy = other(turn), [short, long] = turn === 'w' ? 'KQ' : 'kq';
+        const safe = s => !attacked(board, s, enemy);
+        if (castling.includes(short) && !board[from+1] && !board[from+2]
+            && safe(from) && safe(from+1) && safe(from+2)) add(from, from+2);
+        if (castling.includes(long) && !board[from-1] && !board[from-2] && !board[from-3]
+            && safe(from) && safe(from-1) && safe(from-2)) add(from, from-2);
+      }
+    }
+    return moves;
+  }
+
+  const CORNERS = {Q: [0, 4], K: [7, 4], q: [56, 60], k: [63, 60]};
+  // El peón que llega a la última fila siempre corona dama.
+  function play(state, {from, to}){
+    const board = state.board.slice(), piece = board[from];
+    board[to] = piece; board[from] = null;
+    let ep = -1;
+    if (piece[1] === 'p') {
+      if (to === state.ep) board[to + (piece[0] === 'w' ? -8 : 8)] = null;
+      if (Math.abs(to - from) === 16) ep = (from + to) / 2;
+      if (to < 8 || to > 55) board[to] = piece[0] + 'q';
+    } else if (piece[1] === 'k' && Math.abs(to - from) === 2) {
+      const [rookFrom, rookTo] = to > from ? [from + 3, from + 1] : [from - 4, from - 1];
+      board[rookTo] = board[rookFrom]; board[rookFrom] = null;
+    }
+    let castling = state.castling;
+    for (const c of castling) if (CORNERS[c].includes(from) || CORNERS[c].includes(to)) castling = castling.replace(c, '');
+    return {board, turn: other(state.turn), castling, ep};
+  }
+
+  const legalMoves = state => pseudoMoves(state).filter(m => !inCheck(play(state, m), state.turn));
+
+  // Recomendación: búsqueda sencilla por material y posición.
+  const VALUE = {p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000};
+  const CENTER = {p: 6, n: 8, b: 5, r: 1, q: 1, k: -8};
+  function evaluate({board, turn}){
+    let score = 0;
+    for (let s = 0; s < 64; s++) {
+      if (!board[s]) continue;
+      const [side, p] = board[s], f = s % 8, r = s >> 3;
+      const central = 7 - Math.abs(f - 3.5) - Math.abs(r - 3.5);
+      let v = VALUE[p] + CENTER[p] * central;
+      if (p === 'p') v += 4 * (side === 'w' ? r : 7 - r);
+      score += side === turn ? v : -v;
+    }
+    return score;
+  }
+  const gain = (board, m) => board[m.to] ? VALUE[board[m.to][1]] * 10 - VALUE[board[m.from][1]] / 100 : -1000;
+  const ordered = (state, moves) => moves.sort((a, b) => gain(state.board, b) - gain(state.board, a));
+
+  function search(state, depth, alpha, beta){
+    if (depth <= 0) { // solo capturas, para no evaluar a mitad de un cambio
+      const still = evaluate(state);
+      if (still >= beta || depth < -6) return still;
+      alpha = Math.max(alpha, still);
+    }
+    let moves = pseudoMoves(state);
+    if (depth <= 0) moves = moves.filter(m => state.board[m.to]);
+    let best = depth <= 0 ? alpha : -Infinity, legal = depth <= 0;
+    for (const m of ordered(state, moves)) {
+      if (state.board[m.to]?.[1] === 'k') return VALUE.k;
+      const next = play(state, m);
+      if (depth > 0 && inCheck(next, state.turn)) continue;
+      legal = true;
+      best = Math.max(best, -search(next, depth - 1, -beta, -alpha));
+      alpha = Math.max(alpha, best);
+      if (alpha >= beta) break;
+    }
+    if (!legal) return inCheck(state, state.turn) ? -VALUE.k - depth : 0; // mate o ahogado
+    return best;
+  }
+
+  function recommend(state, depth = 3){
+    let best = null, alpha = -Infinity;
+    for (const m of ordered(state, legalMoves(state))) {
+      const score = -search(play(state, m), depth - 1, -Infinity, -alpha);
+      if (score > alpha) { alpha = score; best = m; }
+    }
+    return best;
+  }
+</script>
 <script>
   const $ = id => document.getElementById(id);
-  const color = $('color'), file = $('file'), rank = $('rank'), destination = $('destination');
-  const go = $('go'), done = $('done'), input = $('input'), result = $('result');
-  // Datos ilustrativos: no representan movimientos legales ni una partida real.
-  const mockDestinations = {
-    e2:['e3','e4'], d2:['d3','d4'], g1:['f3','h3'], b1:['a3','c3'],
-    e7:['e6','e5'], d7:['d6','d5'], g8:['f6','h6'], b8:['a6','c6'],
-    f1:['e2','d3','c4','b5','a6'], c1:['d2','e3','f4','g5','h6'],
-    f8:['e7','d6','c5','b4','a3'], c8:['d7','e6','f5','g4','h3'],
-    e4:['e5','d5','f5'], c4:['c5','d5','b5'], f3:['g5','e5','d4','h4','g1']
-  };
-  const mockReplies = {w:['e7 → e5','g8 → f6','b8 → c6','d7 → d5'],b:['e2 → e4','g1 → f3','b1 → c3','d2 → d4']};
-  let round = 0;
-  const sides = ['w','b'], files = 'abcdefgh'.split(''), ranks = '12345678'.split('');
-  let sideIndex = 0, fileIndex = 0, rankIndex = 0, destIndex = 0, options = [];
-  function showDestination(){
-    destination.textContent = options[destIndex];
-    destination.setAttribute('aria-label', 'Destino simulado: ' + options[destIndex]);
+  const pieceButtons = [...document.querySelectorAll('#pieces button')];
+  let state = initialState(), started = false;
+  let rival = 'w';          // color del rival: sus jugadas las capturas tú
+  let legal, hint;          // jugadas legales y, en tu turno, la recomendada
+  let piece, origins, originIndex, targets, targetIndex;
+
+  function startTurn(){
+    legal = legalMoves(state);
+    hint = state.turn === rival ? null : recommend(state);
+    if (hint) { selectPiece(state.board[hint.from][1], hint.from, hint.to); return; }
+    const movable = legal.map(m => state.board[m.from][1]);
+    selectPiece(movable.includes('p') ? 'p' : movable[0] || 'k');
   }
-  function refresh(){
-    file.textContent = files[fileIndex];
-    rank.textContent = ranks[rankIndex];
-    file.setAttribute('aria-label', 'Letra de origen: ' + files[fileIndex]);
-    rank.setAttribute('aria-label', 'Número de origen: ' + ranks[rankIndex]);
-    const origin = files[fileIndex] + ranks[rankIndex];
-    options = mockDestinations[origin] || ['c4','e5','f6'].filter(s => s !== origin);
-    destIndex = 0;
-    showDestination();
+  function selectPiece(type, from, to){
+    piece = type;
+    origins = [...state.board.keys()].filter(s => state.board[s] === state.turn + type);
+    // Empieza en una pieza que se pueda mover, si la hay.
+    const first = from ?? origins.find(s => legal.some(m => m.from === s));
+    selectOrigin(Math.max(0, origins.indexOf(first)), to);
   }
-  color.addEventListener('click', () => {
-    sideIndex = (sideIndex + 1) % sides.length;
-    color.classList.toggle('black', sideIndex === 1);
-    color.setAttribute('aria-label', 'Color que mueve: ' + (sideIndex === 0 ? 'blancas' : 'negras'));
+  function selectOrigin(index, to){
+    originIndex = index;
+    targets = legal.filter(m => m.from === origins[index]).map(m => m.to);
+    targetIndex = Math.max(0, targets.indexOf(to));
+    render();
+  }
+
+  function renderCarousel(button, label, text, count, index){
+    const [name, dots] = button.children;
+    name.textContent = text;
+    dots.classList.toggle('many', count > 8);
+    dots.replaceChildren(...Array.from({length: count}, (_, i) => {
+      const dot = document.createElement('i');
+      dot.classList.toggle('on', i === index);
+      return dot;
+    }));
+    button.setAttribute('aria-label', label + ': ' + text);
+  }
+  function render(){
+    const from = origins[originIndex], to = targets[targetIndex];
+    const over = legal.length === 0 ? (inCheck(state, state.turn) ? '#' : '=') : '–';
+    renderCarousel($('origin'), 'Origen', NAMES[from], origins.length, originIndex);
+    renderCarousel($('destination'), 'Destino', targets.length ? NAMES[to] : over, targets.length, targetIndex);
+    for (const b of pieceButtons) {
+      b.classList.toggle('on', b.dataset.piece === piece);
+      b.disabled = !state.board.includes(state.turn + b.dataset.piece);
+    }
+    $('go').disabled = !targets.length;
+    $('move').classList.toggle('hint', !!hint && hint.from === from && hint.to === to);
+    $('color').hidden = started;
+    $('color').classList.toggle('black', rival === 'b');
+    $('color').setAttribute('aria-label', 'Color del rival: ' + (rival === 'w' ? 'blancas' : 'negras'));
+  }
+
+  $('color').addEventListener('click', () => { rival = other(rival); startTurn(); });
+  for (const b of pieceButtons) b.addEventListener('click', () => selectPiece(b.dataset.piece));
+  $('origin').addEventListener('click', () => selectOrigin((originIndex + 1) % origins.length));
+  $('destination').addEventListener('click', () => {
+    if (targets.length) { targetIndex = (targetIndex + 1) % targets.length; render(); }
   });
-  file.addEventListener('click', () => { fileIndex = (fileIndex + 1) % files.length; refresh(); });
-  rank.addEventListener('click', () => { rankIndex = (rankIndex + 1) % ranks.length; refresh(); });
-  destIndex = 0;
-  destination.addEventListener('click', () => { destIndex = (destIndex + 1) % options.length; showDestination(); });
-  go.addEventListener('click', () => {
-    const replies = mockReplies[sides[sideIndex]];
-    const reply = replies[round % replies.length];
-    $('recommendation').replaceChildren(document.createTextNode(reply));
-    const label = document.createElement('span');
-    label.className = 'mock';
-    label.textContent = 'SIM.';
-    $('recommendation').append(label);
-    color.hidden = true;
-    input.hidden = true;
-    result.hidden = false;
-    round++;
+  $('go').addEventListener('click', () => {
+    state = play(state, {from: origins[originIndex], to: targets[targetIndex]});
+    started = true;
+    startTurn();
   });
-  done.addEventListener('click', () => {
-    fileIndex = 0;
-    rankIndex = 0;
-    refresh();
-    result.hidden = true;
-    input.hidden = false;
-  });
-  refresh();
+  startTurn();
 </script>
 <script>
   // Solo desarrollo: recarga la página cuando cambia el archivo en el servidor.
