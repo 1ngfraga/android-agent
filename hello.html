@@ -21,19 +21,23 @@
   button:active:not(:disabled) { background: #484d53; }
   button:focus-visible { outline: 2px solid #9ea7b5; outline-offset: -2px; }
   button:disabled { color: #73777c; cursor: default; }
-  #color { flex: 0.85; max-width: 48px; font-size: 18px; }
+  #color { flex: 0 0 13px; display: flex; align-items: center; justify-content: center; padding: 0; }
+  /* Switch de color: arriba negras, abajo blancas; solo se rellena la mitad activa. */
+  .switch { width: 9px; height: 18px; border: 1px solid #90969c; }
+  .switch::before { content: ""; display: block; width: 100%; height: 50%; background: #fff; transform: translateY(100%); }
+  .black .switch::before { background: #000; transform: none; }
   #file, #rank { flex: 0.8; max-width: 48px; font-size: 15px; }
   #destination { flex: 1.55; min-width: 48px; }
   #go, #done { flex: 0.85; min-width: 36px; max-width: 68px; background: #34483e; color: #c9efda; }
   #go:disabled { background: #282e2a; color: #747d77; }
   .recommendation { flex: 1; display: flex; align-items: center; justify-content: center; white-space: nowrap; color: #c9efda; font-size: 15px; letter-spacing: .2px; }
   .mock { font-size: 9px; color: #90969c; font-weight: 400; margin-left: 6px; }
-  @media (max-width: 190px) { #color, #file, #rank { flex: 0.7; } #destination { min-width: 35px; } button { padding: 0 1px; font-size: 11px; } .mock { display: none; } }
+  @media (max-width: 190px) { #file, #rank { flex: 0.7; } #destination { min-width: 30px; } #go { min-width: 30px; } button { padding: 0 1px; font-size: 11px; } .mock { display: none; } }
 </style>
 </head>
 <body>
 <div class="strip" id="input">
-  <button id="color" type="button" aria-label="Color que mueve: blancas">⚪</button>
+  <button id="color" type="button" aria-label="Color que mueve: blancas"><span class="switch"></span></button>
   <button id="file" type="button" aria-label="Letra de origen">a</button>
   <button id="rank" type="button" aria-label="Número de origen">1</button>
   <button id="destination" type="button" aria-label="Destino simulado"></button>
@@ -75,7 +79,7 @@
   }
   color.addEventListener('click', () => {
     sideIndex = (sideIndex + 1) % sides.length;
-    color.textContent = sideIndex === 0 ? '⚪' : '⚫';
+    color.classList.toggle('black', sideIndex === 1);
     color.setAttribute('aria-label', 'Color que mueve: ' + (sideIndex === 0 ? 'blancas' : 'negras'));
   });
   file.addEventListener('click', () => { fileIndex = (fileIndex + 1) % files.length; refresh(); });
