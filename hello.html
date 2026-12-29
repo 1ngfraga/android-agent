@@ -10,16 +10,17 @@
   html, body { margin: 0; padding: 0; background: #17191c; color: #e8e9eb; font: 13px system-ui, sans-serif; }
   .strip { display: flex; align-items: stretch; width: 100%; max-width: 440px; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
-  select, button, .recommendation {
+  button, .recommendation {
     margin: 0; border: 0; border-right: 1px solid #383b40;
     border-bottom: 1px solid #383b40; border-radius: 0;
     min-width: 0; min-height: 36px; height: 36px; padding: 0 3px;
     background: #24272b; color: #e8e9eb; font: inherit; font-weight: 600;
     text-align: center; touch-action: manipulation;
   }
-  select { appearance: none; -webkit-appearance: none; text-align-last: center; cursor: pointer; }
-  select:focus-visible, button:focus-visible { outline: 2px solid #9ea7b5; outline-offset: -2px; }
-  select:disabled, button:disabled { color: #73777c; cursor: default; }
+  button { appearance: none; -webkit-appearance: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  button:active:not(:disabled) { background: #484d53; }
+  button:focus-visible { outline: 2px solid #9ea7b5; outline-offset: -2px; }
+  button:disabled { color: #73777c; cursor: default; }
   #color { flex: 0.85; max-width: 48px; font-size: 18px; }
   #file, #rank { flex: 0.8; max-width: 48px; font-size: 15px; }
   #destination { flex: 1.55; min-width: 48px; }
@@ -27,27 +28,16 @@
   #go:disabled { background: #282e2a; color: #747d77; }
   .recommendation { flex: 1; display: flex; align-items: center; justify-content: center; white-space: nowrap; color: #c9efda; font-size: 15px; letter-spacing: .2px; }
   .mock { font-size: 9px; color: #90969c; font-weight: 400; margin-left: 6px; }
-  @media (max-width: 190px) { #color, #file, #rank { flex: 0.7; } #destination { min-width: 35px; } select, button { padding: 0 1px; font-size: 11px; } .mock { display: none; } }
+  @media (max-width: 190px) { #color, #file, #rank { flex: 0.7; } #destination { min-width: 35px; } button { padding: 0 1px; font-size: 11px; } .mock { display: none; } }
 </style>
 </head>
 <body>
 <div class="strip" id="input">
-  <select id="color" aria-label="Color que mueve">
-    <option value="w">⚪</option>
-    <option value="b">⚫</option>
-  </select>
-  <select id="file" aria-label="Letra de la casilla de origen">
-    <option value="">a–h</option>
-    <option>a</option><option>b</option><option>c</option><option>d</option>
-    <option>e</option><option>f</option><option>g</option><option>h</option>
-  </select>
-  <select id="rank" aria-label="Número de la casilla de origen">
-    <option value="">1–8</option>
-    <option>1</option><option>2</option><option>3</option><option>4</option>
-    <option>5</option><option>6</option><option>7</option><option>8</option>
-  </select>
-  <select id="destination" aria-label="Casillas de destino simuladas" disabled><option value="">Destino</option></select>
-  <button id="go" disabled>GO</button>
+  <button id="color" type="button" aria-label="Color que mueve: blancas">⚪</button>
+  <button id="file" type="button" aria-label="Letra de origen">a</button>
+  <button id="rank" type="button" aria-label="Número de origen">1</button>
+  <button id="destination" type="button" aria-label="Destino simulado"></button>
+  <button id="go" type="button">GO</button>
 </div>
 <div class="strip" id="result" hidden>
   <output class="recommendation" id="recommendation" aria-live="polite"></output>
@@ -67,23 +57,34 @@
   };
   const mockReplies = {w:['e7 → e5','g8 → f6','b8 → c6','d7 → d5'],b:['e2 → e4','g1 → f3','b1 → c3','d2 → d4']};
   let round = 0;
-  function refresh(){
-    const origin = file.value + rank.value;
-    const ready = Boolean(file.value && rank.value);
-    destination.replaceChildren(new Option('Destino',''));
-    if(ready) {
-      const options = mockDestinations[origin] || ['c4','e5','f6'].filter(s => s !== origin);
-      for(const square of options) destination.add(new Option(square,square));
-    }
-    destination.disabled = !ready;
-    go.disabled = true;
+  const sides = ['w','b'], files = 'abcdefgh'.split(''), ranks = '12345678'.split('');
+  let sideIndex = 0, fileIndex = 0, rankIndex = 0, destIndex = 0, options = [];
+  function showDestination(){
+    destination.textContent = options[destIndex];
+    destination.setAttribute('aria-label', 'Destino simulado: ' + options[destIndex]);
   }
-  file.addEventListener('change', refresh);
-  rank.addEventListener('change', refresh);
-  destination.addEventListener('change', () => { go.disabled = !destination.value; });
+  function refresh(){
+    file.textContent = files[fileIndex];
+    rank.textContent = ranks[rankIndex];
+    file.setAttribute('aria-label', 'Letra de origen: ' + files[fileIndex]);
+    rank.setAttribute('aria-label', 'Número de origen: ' + ranks[rankIndex]);
+    const origin = files[fileIndex] + ranks[rankIndex];
+    options = mockDestinations[origin] || ['c4','e5','f6'].filter(s => s !== origin);
+    destIndex = 0;
+    showDestination();
+  }
+  color.addEventListener('click', () => {
+    sideIndex = (sideIndex + 1) % sides.length;
+    color.textContent = sideIndex === 0 ? '⚪' : '⚫';
+    color.setAttribute('aria-label', 'Color que mueve: ' + (sideIndex === 0 ? 'blancas' : 'negras'));
+  });
+  file.addEventListener('click', () => { fileIndex = (fileIndex + 1) % files.length; refresh(); });
+  rank.addEventListener('click', () => { rankIndex = (rankIndex + 1) % ranks.length; refresh(); });
+  destIndex = 0;
+  destination.addEventListener('click', () => { destIndex = (destIndex + 1) % options.length; showDestination(); });
   go.addEventListener('click', () => {
-    if(go.disabled) return;
-    const reply = mockReplies[color.value][round % mockReplies[color.value].length];
+    const replies = mockReplies[sides[sideIndex]];
+    const reply = replies[round % replies.length];
     $('recommendation').replaceChildren(document.createTextNode(reply));
     const label = document.createElement('span');
     label.className = 'mock';
@@ -95,8 +96,8 @@
     round++;
   });
   done.addEventListener('click', () => {
-    file.value = '';
-    rank.value = '';
+    fileIndex = 0;
+    rankIndex = 0;
     refresh();
     result.hidden = true;
     input.hidden = false;
