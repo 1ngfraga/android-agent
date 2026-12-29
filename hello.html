@@ -7,10 +7,9 @@
 <style>
   :root { --dark: #000; --light: #fff; --piece-dark: #565656; --piece-light: #f9f9f9; }
   html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; }
-  #toggle { display: block; box-sizing: border-box; width: 32px; height: 32px; margin: 0; padding: 0; border: 1px solid var(--piece-dark); border-radius: 0; background: rgba(255, 255, 255, .8); -webkit-tap-highlight-color: transparent; }
-  #toggle svg { width: 100%; height: 100%; }
-  #toggle path, #toggle use { stroke: var(--piece-dark); stroke-width: 4; }
-  .collapsed #board, .collapsed .open-icon, body:not(.collapsed) .closed-icon { display: none; }
+  /* Bola translúcida de 24px; el área que se toca es de 32px. */
+  #toggle { display: block; box-sizing: border-box; width: 32px; height: 32px; margin: 0; padding: 0; border: 4px solid transparent; border-radius: 50%; background: rgba(30, 30, 30, .5) padding-box; appearance: none; -webkit-appearance: none; outline: none; -webkit-tap-highlight-color: transparent; }
+  .collapsed #board { display: none; }
   #board { width: 100vw; height: calc(100vw * 760 / 738); }
   svg { display: block; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   svg * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -30,9 +29,7 @@
 </style>
 </head>
 <body>
-<button id="toggle" type="button" aria-label="Colapsar o expandir el tablero">
-  <svg viewBox="0 0 92 92"><path class="open-icon" d="M24 46H68"/><use class="closed-icon" href="#p"/></svg>
-</button>
+<button id="toggle" type="button" aria-label="Colapsar o expandir el tablero"></button>
 <svg id="board" viewBox="0 0 738 760">
   <defs>
     <!-- Siluetas de las piezas, dibujadas en una casilla de 92x92. -->
