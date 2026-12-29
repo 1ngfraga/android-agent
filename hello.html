@@ -17,7 +17,7 @@
   #board { width: 100vw; height: calc(100vw * 760 / 738); }
   svg { display: block; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   svg * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  /* Cada línea lleva un contorno del color opuesto para verse sobre cualquier fondo. */
+  /* Las marcas llevan un contorno del color opuesto para verse sobre cualquier fondo. */
   .halo { stroke: var(--light); stroke-width: 6; }
   .line { stroke: var(--dark); stroke-width: 2.5; }
   /* Piezas: solo la silueta. Todas grises hasta la primera jugada. */
@@ -26,9 +26,8 @@
   .started #pieces .w .line { stroke: var(--piece-light); }
   /* Sombra tenue: sin ella el blanco no se distingue en las casillas claras. */
   .started #pieces .w .halo { display: inline; stroke: var(--piece-dark); stroke-width: 3; opacity: .45; }
-  .grid { opacity: .5; } /* tenue, para que resalten las piezas */
-  .grid .halo { stroke-width: 3; opacity: .7; }
-  .grid .line { stroke-width: 1; }
+  /* Cuadrícula: una sola línea fina y tenue, para que resalten las piezas. */
+  .grid path { stroke: var(--dark); stroke-width: 1; opacity: .5; shape-rendering: crispEdges; }
   .marks .halo { stroke-width: 7; }
   .marks .line { stroke-width: 3; }
   /* Jugada recomendada: la pieza y su destino parpadean juntos. */
@@ -266,7 +265,7 @@
       const p = Math.min(736.5, Math.max(1.5, i * CELL));
       d += `M${p} ${TOP}V${TOP + 738}M1.5 ${TOP + i * CELL}H736.5`;
     }
-    $('grid').innerHTML = twice('path', `d="${d}"`);
+    $('grid').innerHTML = `<path d="${d}"/>`;
   }
   function render(){
     const shown = selected < 0 ? hint : null;
