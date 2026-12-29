@@ -37,8 +37,10 @@
   <g class="marks" id="marks"></g>
 </svg>
 <script>
-  // Pide a la app la ventana en píxeles reales; en un navegador normal no hace nada.
-  window.Flotante?.resize(738, 760);
+  // Ventana a todo el ancho de la pantalla, con la proporción del dibujo (738x760).
+  // Se mide en píxeles reales; en un navegador normal no hace nada.
+  const screenPx = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio);
+  window.Flotante?.resize(screenPx, Math.round(screenPx * 760 / 738));
 </script>
 <script id="engine">
   // Reglas. Casillas 0..63 (a1=0, h8=63); piezas como 'wp', 'bk'.
