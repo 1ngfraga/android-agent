@@ -3,70 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ajedrez</title>
+<title>Tablero</title>
 <style>
-  :root { --ink: #000; --paper: rgba(255, 255, 255, .8); } /* .8 = opacidad del fondo */
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html, body { height: 100%; margin: 0; background: transparent; }
-  body { display: flex; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: 700 13px/1 system-ui, sans-serif; overflow: hidden; }
-  button {
-    margin: 0; padding: 0; border: 0 solid var(--ink); border-radius: 0; min-width: 0;
-    background: none; color: inherit; font: inherit; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    appearance: none; -webkit-appearance: none; user-select: none; -webkit-user-select: none;
-    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  }
-  button:active:not(:disabled) { background: rgba(0, 0, 0, .3); }
-  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  #move { flex: 1; min-height: 0; display: flex; }
-  #pieces { flex: 0 0 44%; display: flex; border-top: 1px solid var(--ink); }
-  #go { flex: 0 0 20%; border-left-width: 1px; }
-
-  /* Switch de color: arriba negras, abajo blancas. Solo antes de la primera jugada. */
-  #color { flex: 0 0 13px; border-right-width: 1px; }
-  .switch { width: 9px; height: 18px; border: 1px solid var(--ink); background: #999; }
-  .switch::before { content: ""; display: block; width: 100%; height: 50%; background: #fff; transform: translateY(100%); }
-  .black .switch::before { background: #000; transform: none; }
-
-  #origin, #destination { flex: 1; gap: 3px; }
-  #destination { border-left-width: 1px; }
-  #color + #origin { border-left: 0; }
-  /* Jugada recomendada: colores invertidos. */
-  .hint #origin, .hint #destination { background: var(--ink); color: #fff; }
-  .hint #destination { border-left-color: #fff; }
-
-  .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-width: 32px; }
-  .dots i { width: 3px; height: 3px; border: 1px solid currentColor; }
-  .dots i.on { background: currentColor; }
-  .dots.many i { width: 2px; height: 2px; border: 0; background: currentColor; opacity: .3; }
-  .dots.many i.on { opacity: 1; }
-
-  #pieces button { flex: 1; }
-  #pieces button + button { border-left-width: 1px; }
-  #pieces button.on { background: var(--ink); color: #fff; }
-  #pieces button:disabled { opacity: .2; }
-  #pieces svg { width: 9px; height: 13px; fill: currentColor; }
+  :root { --dark: #000; --light: #fff; }
+  html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; }
+  svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  svg * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  /* Cada línea lleva un contorno del color opuesto para verse sobre cualquier fondo. */
+  .halo { stroke: var(--light); stroke-width: 6; }
+  .line { stroke: var(--dark); stroke-width: 2.5; }
+  .w .halo { stroke: var(--dark); }
+  .w .line { stroke: var(--light); }
+  .grid .halo { stroke-width: 3; opacity: .7; }
+  .grid .line { stroke-width: 1; }
+  .marks .halo { stroke-width: 7; }
+  .marks .line { stroke-width: 3; }
+  text { font: 700 17px system-ui, sans-serif; paint-order: stroke; stroke: var(--light); stroke-width: 3; fill: var(--dark) !important; }
 </style>
 </head>
 <body>
-<div id="main">
-  <div id="move">
-    <button id="color" type="button"><span class="switch"></span></button>
-    <button id="origin" type="button"><span></span><span class="dots"></span></button>
-    <button id="destination" type="button"><span></span><span class="dots"></span></button>
-  </div>
-  <div id="pieces">
-    <button type="button" data-piece="p" aria-label="Peón"><svg viewBox="0 0 9 13"><circle cx="4.5" cy="6.5" r="4"/></svg></button>
-    <button type="button" data-piece="r" aria-label="Torre"><svg viewBox="0 0 9 13"><path d="M1 1.5h7v10h-7z"/></svg></button>
-    <button type="button" data-piece="n" aria-label="Caballo"><svg viewBox="0 0 9 13"><path d="M7.4 4.4A3.2 3.2 0 1 0 7.4 8.6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
-    <button type="button" data-piece="b" aria-label="Alfil"><svg viewBox="0 0 9 13"><rect x="1" y="1" width="7" height="11" rx="3.5"/></svg></button>
-    <button type="button" data-piece="q" aria-label="Dama"><svg viewBox="0 0 9 13"><path d="M7 1.5v10a5 5 0 0 1 0-10z"/></svg></button>
-    <button type="button" data-piece="k" aria-label="Rey"><svg viewBox="0 0 9 13"><path d="M2 1.5v10a5 5 0 0 0 0-10z"/></svg></button>
-  </div>
-</div>
-<button id="go" type="button" aria-label="Confirmar jugada"></button>
-
+<svg id="board" viewBox="0 0 738 760">
+  <defs>
+    <!-- Figuras en líneas, dibujadas en una casilla de 92x92. -->
+    <path id="p" d="M37 43A13 13 0 1 1 55 43M39 43H53Q58 43 58 47T53 51H39Q34 51 34 47T39 43ZM41 51Q41 63 28 70Q22 74 22 83H70Q70 74 64 70Q51 63 51 51"/>
+    <path id="r" d="M24 17H34V23H41V16H51V23H58V17H68V35Q68 42 60 42H32Q24 42 24 35ZM32 42L30 65M60 42L62 65M26 65H66V72H26ZM19 83V78Q19 72 25 72H67Q73 72 73 78V83Z"/>
+    <path id="n" d="M27 71Q28 58 43 48Q39 46 35 49Q31 55 25 53Q14 51 16 43Q22 36 25 27Q28 20 38 18L42 11L47 17Q75 23 72 71M33 31V32M45 26Q62 34 62 62M18 83V77Q18 71 24 71H70Q76 71 76 77V83Z"/>
+    <path id="b" d="M41 14A5 5 0 1 1 51 14A5 5 0 1 1 41 14ZM46 19Q28 32 30 46Q31 54 38 57H54Q61 54 62 46Q64 32 46 19ZM53 28L46 42M35 57H57V63H35ZM37 63Q35 70 27 71M55 63Q57 70 65 71M19 83V77Q19 71 25 71H67Q73 71 73 77V83Z"/>
+    <path id="q" d="M12 29A5 5 0 1 1 22 29A5 5 0 1 1 12 29ZM29 17A5 5 0 1 1 39 17A5 5 0 1 1 29 17ZM53 17A5 5 0 1 1 63 17A5 5 0 1 1 53 17ZM70 29A5 5 0 1 1 80 29A5 5 0 1 1 70 29ZM18 34L26 65H66L74 34L61 50L58 22L46 48L34 22L31 50ZM26 65V71M66 65V71M19 83V77Q19 71 25 71H67Q73 71 73 77V83Z"/>
+    <path id="k" d="M42 8H50V14H56V21H50V29H42V21H36V14H42ZM46 37Q40 28 26 28Q11 30 12 45Q14 56 26 65H66Q78 56 80 45Q81 30 66 28Q52 28 46 37ZM46 37V55M26 65V71M66 65V71M41 55Q36 38 27 38Q20 39 21 45Q23 53 30 57ZM51 55Q56 38 65 38Q72 39 71 45Q69 53 62 57ZM19 83V77Q19 71 25 71H67Q73 71 73 77V83Z"/>
+  </defs>
+  <g class="grid" id="grid"></g>
+  <g id="pieces"></g>
+  <g class="marks" id="marks"></g>
+</svg>
+<script>
+  // Pide a la app la ventana en píxeles reales; en un navegador normal no hace nada.
+  window.Flotante?.resize(738, 760);
+</script>
 <script id="engine">
   // Reglas. Casillas 0..63 (a1=0, h8=63); piezas como 'wp', 'bk'.
   const NAMES = [...Array(64).keys()].map(i => 'abcdefgh'[i % 8] + (1 + (i >> 3)));
@@ -173,124 +146,60 @@
   }
 
   const legalMoves = state => pseudoMoves(state).filter(m => !inCheck(play(state, m), state.turn));
-
-  // Recomendación: búsqueda sencilla por material y posición.
-  const VALUE = {p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000};
-  const CENTER = {p: 6, n: 8, b: 5, r: 1, q: 1, k: -8};
-  function evaluate({board, turn}){
-    let score = 0;
-    for (let s = 0; s < 64; s++) {
-      if (!board[s]) continue;
-      const [side, p] = board[s], f = s % 8, r = s >> 3;
-      const central = 7 - Math.abs(f - 3.5) - Math.abs(r - 3.5);
-      let v = VALUE[p] + CENTER[p] * central;
-      if (p === 'p') v += 4 * (side === 'w' ? r : 7 - r);
-      score += side === turn ? v : -v;
-    }
-    return score;
-  }
-  const gain = (board, m) => board[m.to] ? VALUE[board[m.to][1]] * 10 - VALUE[board[m.from][1]] / 100 : -1000;
-  const ordered = (state, moves) => moves.sort((a, b) => gain(state.board, b) - gain(state.board, a));
-
-  function search(state, depth, alpha, beta){
-    if (depth <= 0) { // solo capturas, para no evaluar a mitad de un cambio
-      const still = evaluate(state);
-      if (still >= beta || depth < -6) return still;
-      alpha = Math.max(alpha, still);
-    }
-    let moves = pseudoMoves(state);
-    if (depth <= 0) moves = moves.filter(m => state.board[m.to]);
-    let best = depth <= 0 ? alpha : -Infinity, legal = depth <= 0;
-    for (const m of ordered(state, moves)) {
-      if (state.board[m.to]?.[1] === 'k') return VALUE.k;
-      const next = play(state, m);
-      if (depth > 0 && inCheck(next, state.turn)) continue;
-      legal = true;
-      best = Math.max(best, -search(next, depth - 1, -beta, -alpha));
-      alpha = Math.max(alpha, best);
-      if (alpha >= beta) break;
-    }
-    if (!legal) return inCheck(state, state.turn) ? -VALUE.k - depth : 0; // mate o ahogado
-    return best;
-  }
-
-  function recommend(state, depth = 3){
-    let best = null, alpha = -Infinity;
-    for (const m of ordered(state, legalMoves(state))) {
-      const score = -search(play(state, m), depth - 1, -Infinity, -alpha);
-      if (score > alpha) { alpha = score; best = m; }
-    }
-    return best;
-  }
 </script>
 <script>
+  // Tablero de 738x738 con 11 px libres arriba y abajo.
+  const CELL = 738 / 8, TOP = 11;
   const $ = id => document.getElementById(id);
-  const pieceButtons = [...document.querySelectorAll('#pieces button')];
-  let state = initialState(), started = false;
-  let rival = 'w';          // color del rival: sus jugadas las capturas tú
-  let legal, hint;          // jugadas legales y, en tu turno, la recomendada
-  let piece, origins, originIndex, targets, targetIndex;
+  const corner = s => [s % 8 * CELL, TOP + (7 - (s >> 3)) * CELL];
+  const twice = (tag, attrs) => `<${tag} class="halo" ${attrs}/><${tag} class="line" ${attrs}/>`;
+  let state = initialState(), selected = -1, targets = [];
 
-  function startTurn(){
-    legal = legalMoves(state);
-    hint = state.turn === rival ? null : recommend(state);
-    if (hint) { selectPiece(state.board[hint.from][1], hint.from, hint.to); return; }
-    const movable = legal.map(m => state.board[m.from][1]);
-    selectPiece(movable.includes('p') ? 'p' : movable[0] || 'k');
-  }
-  function selectPiece(type, from, to){
-    piece = type;
-    origins = [...state.board.keys()].filter(s => state.board[s] === state.turn + type);
-    // Empieza en una pieza que se pueda mover, si la hay.
-    const first = from ?? origins.find(s => legal.some(m => m.from === s));
-    selectOrigin(Math.max(0, origins.indexOf(first)), to);
-  }
-  function selectOrigin(index, to){
-    originIndex = index;
-    targets = legal.filter(m => m.from === origins[index]).map(m => m.to);
-    targetIndex = Math.max(0, targets.indexOf(to));
-    render();
-  }
-
-  function renderCarousel(button, label, text, count, index){
-    const [name, dots] = button.children;
-    name.textContent = text;
-    dots.classList.toggle('many', count > 8);
-    dots.replaceChildren(...Array.from({length: count}, (_, i) => {
-      const dot = document.createElement('i');
-      dot.classList.toggle('on', i === index);
-      return dot;
-    }));
-    button.setAttribute('aria-label', label + ': ' + text);
+  function drawGrid(){
+    let d = '';
+    for (let i = 0; i <= 8; i++) {
+      const p = Math.min(736.5, Math.max(1.5, i * CELL));
+      d += `M${p} ${TOP}V${TOP + 738}M1.5 ${TOP + i * CELL}H736.5`;
+    }
+    let labels = '';
+    for (let i = 0; i < 8; i++) {
+      labels += `<text x="6" y="${TOP + (7 - i) * CELL + 20}">${i + 1}</text>`
+        + `<text x="${(i + 1) * CELL - 6}" y="${TOP + 738 - 7}" text-anchor="end">${'abcdefgh'[i]}</text>`;
+    }
+    $('grid').innerHTML = twice('path', `d="${d}"`) + labels;
   }
   function render(){
-    const from = origins[originIndex], to = targets[targetIndex];
-    const over = legal.length === 0 ? (inCheck(state, state.turn) ? '#' : '=') : '–';
-    renderCarousel($('origin'), 'Origen', NAMES[from], origins.length, originIndex);
-    renderCarousel($('destination'), 'Destino', targets.length ? NAMES[to] : over, targets.length, targetIndex);
-    for (const b of pieceButtons) {
-      b.classList.toggle('on', b.dataset.piece === piece);
-      b.disabled = !state.board.includes(state.turn + b.dataset.piece);
+    $('pieces').innerHTML = state.board.map((piece, s) => piece
+      ? `<g class="${piece[0]}" transform="translate(${corner(s)})">${twice('use', `href="#${piece[1]}"`)}</g>` : '').join('');
+    let marks = '';
+    if (selected >= 0) {
+      const [x, y] = corner(selected);
+      marks = twice('rect', `x="${x + 4}" y="${y + 4}" width="${CELL - 8}" height="${CELL - 8}"`);
+      for (const t of targets) {
+        const [tx, ty] = corner(t);
+        marks += twice('circle', `cx="${tx + CELL / 2}" cy="${ty + CELL / 2}" r="${state.board[t] ? 40 : 12}"`);
+      }
     }
-    $('go').disabled = !targets.length;
-    $('move').classList.toggle('hint', !!hint && hint.from === from && hint.to === to);
-    $('color').hidden = started;
-    $('color').classList.toggle('black', rival === 'b');
-    $('color').setAttribute('aria-label', 'Color del rival: ' + (rival === 'w' ? 'blancas' : 'negras'));
+    $('marks').innerHTML = marks;
   }
 
-  $('color').addEventListener('click', () => { rival = other(rival); startTurn(); });
-  for (const b of pieceButtons) b.addEventListener('click', () => selectPiece(b.dataset.piece));
-  $('origin').addEventListener('click', () => selectOrigin((originIndex + 1) % origins.length));
-  $('destination').addEventListener('click', () => {
-    if (targets.length) { targetIndex = (targetIndex + 1) % targets.length; render(); }
+  // Toca una pieza para ver sus movimientos y luego toca el destino.
+  $('board').addEventListener('click', e => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('board').getScreenCTM().inverse());
+    const file = Math.floor(p.x / CELL), rank = 7 - Math.floor((p.y - TOP) / CELL);
+    if (file < 0 || file > 7 || rank < 0 || rank > 7) return;
+    const square = rank * 8 + file;
+    if (targets.includes(square)) {
+      state = play(state, {from: selected, to: square});
+      selected = -1; targets = [];
+    } else {
+      selected = state.board[square]?.[0] === state.turn && square !== selected ? square : -1;
+      targets = legalMoves(state).filter(m => m.from === selected).map(m => m.to);
+    }
+    render();
   });
-  $('go').addEventListener('click', () => {
-    state = play(state, {from: origins[originIndex], to: targets[targetIndex]});
-    started = true;
-    startTurn();
-  });
-  startTurn();
+  drawGrid();
+  render();
 </script>
 <script>
   // Solo desarrollo: recarga la página cuando cambia el archivo en el servidor.
