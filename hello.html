@@ -10,7 +10,7 @@
   /* Bola translúcida de 24px; el área que se toca es de 32px. */
   .ball { display: block; box-sizing: border-box; width: 32px; height: 32px; margin: 0; padding: 0; border: 4px solid transparent; border-radius: 50%; background: rgba(30, 30, 30, .5) padding-box; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); appearance: none; -webkit-appearance: none; outline: none; -webkit-tap-highlight-color: transparent; }
   /* Reiniciar: arrastrar la bola a la izquierda y sostenerla 3 s mientras se llena. */
-  #reset { position: absolute; top: 0; right: 0; touch-action: none; transition: transform .2s; }
+  #reset { position: absolute; top: 0; right: 48px; touch-action: none; transition: transform .2s; }
   #reset.dragging { transition: none; }
   #reset::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: rgba(255, 255, 255, .8); transform: scale(0); }
   #reset.holding::before { transform: scale(1); transition: transform 3s linear; }
@@ -70,7 +70,10 @@
     fitWindow();
   });
   fitWindow();
-  window.Flotante?.setPageZone?.(screenPx - buttonPx, 0, screenPx, buttonPx);
+  // La bola va a 48px de la orilla: más cerca, el teléfono toma el arrastre como
+  // gesto de "atrás" o abre su panel lateral.
+  const resetRight = screenPx - Math.round(48 * devicePixelRatio);
+  window.Flotante?.setPageZone?.(resetRight - buttonPx, 0, resetRight, buttonPx);
 </script>
 <script id="engine">
   // Reglas. Casillas 0..63 (a1=0, h8=63); piezas como 'wp', 'bk'.
