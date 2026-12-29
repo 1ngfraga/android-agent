@@ -26,6 +26,7 @@
   .grid .line { stroke-width: 1; }
   .marks .halo { stroke-width: 7; }
   .marks .line { stroke-width: 3; }
+  #hint .line { stroke: #1e88e5; stroke-width: 4; }
 </style>
 </head>
 <body>
@@ -43,6 +44,7 @@
   <g class="grid" id="grid"></g>
   <g id="pieces"></g>
   <g class="marks" id="marks"></g>
+  <g class="marks" id="hint"></g>
 </svg>
 <script>
   // Ventana a todo el ancho de la pantalla, con la proporción del dibujo (738x760),
@@ -166,14 +168,69 @@
   }
 
   const legalMoves = state => pseudoMoves(state).filter(m => !inCheck(play(state, m), state.turn));
+
+  // Recomendación: búsqueda sencilla por material y posición.
+  const VALUE = {p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000};
+  const CENTER = {p: 6, n: 8, b: 5, r: 1, q: 1, k: -8};
+  function evaluate({board, turn}){
+    let score = 0;
+    for (let s = 0; s < 64; s++) {
+      if (!board[s]) continue;
+      const [side, p] = board[s], f = s % 8, r = s >> 3;
+      const central = 7 - Math.abs(f - 3.5) - Math.abs(r - 3.5);
+      let v = VALUE[p] + CENTER[p] * central;
+      if (p === 'p' && f > 1 && f < 6) v += 4 * (side === 'w' ? r : 7 - r);
+      score += side === turn ? v : -v;
+    }
+    return score;
+  }
+  const gain = (board, m) => board[m.to] ? VALUE[board[m.to][1]] * 10 - VALUE[board[m.from][1]] / 100 : -1000;
+  const ordered = (state, moves) => moves.sort((a, b) => gain(state.board, b) - gain(state.board, a));
+
+  function search(state, depth, alpha, beta){
+    if (depth <= 0) { // solo capturas, para no evaluar a mitad de un cambio
+      const still = evaluate(state);
+      if (still >= beta || depth < -6) return still;
+      alpha = Math.max(alpha, still);
+    }
+    let moves = pseudoMoves(state);
+    if (depth <= 0) moves = moves.filter(m => state.board[m.to]);
+    let best = depth <= 0 ? alpha : -Infinity, legal = depth <= 0;
+    for (const m of ordered(state, moves)) {
+      if (state.board[m.to]?.[1] === 'k') return VALUE.k;
+      const next = play(state, m);
+      if (depth > 0 && inCheck(next, state.turn)) continue;
+      legal = true;
+      best = Math.max(best, -search(next, depth - 1, -beta, -alpha));
+      alpha = Math.max(alpha, best);
+      if (alpha >= beta) break;
+    }
+    if (!legal) return inCheck(state, state.turn) ? -VALUE.k - depth : 0; // mate o ahogado
+    return best;
+  }
+
+  function recommend(state, depth = 4){
+    let best = null, alpha = -Infinity;
+    for (const m of ordered(state, legalMoves(state))) {
+      const score = -search(play(state, m), depth - 1, -Infinity, -alpha);
+      if (score > alpha) { alpha = score; best = m; }
+    }
+    return best;
+  }
 </script>
 <script>
   // Tablero de 738x738 con 11 px libres arriba y abajo.
   const CELL = 738 / 8, TOP = 11;
   const $ = id => document.getElementById(id);
-  const corner = s => [s % 8 * CELL, TOP + (7 - (s >> 3)) * CELL];
+  // Abajo siempre juegas tú. Si el rival (arriba) lleva blancas, el tablero va girado.
+  let flipped = false;
+  const squareAt = (col, row) => flipped ? row * 8 + 7 - col : (7 - row) * 8 + col;
+  const corner = s => flipped
+    ? [(7 - s % 8) * CELL, TOP + (s >> 3) * CELL]
+    : [s % 8 * CELL, TOP + (7 - (s >> 3)) * CELL];
   const twice = (tag, attrs) => `<${tag} class="halo" ${attrs}/><${tag} class="line" ${attrs}/>`;
   let state = initialState(), selected = -1, targets = [];
+  let started = false, hint = null;
 
   function drawGrid(){
     let d = '';
@@ -196,18 +253,45 @@
       }
     }
     $('marks').innerHTML = marks;
+    $('hint').innerHTML = hint && selected < 0 ? arrow(hint) : '';
+  }
+
+  // Flecha de la jugada recomendada, de centro a centro.
+  function arrow({from, to}){
+    const [x1, y1] = corner(from).map(v => v + CELL / 2), [x2, y2] = corner(to).map(v => v + CELL / 2);
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const wing = a => `${x2 - 24 * Math.cos(angle + a)} ${y2 - 24 * Math.sin(angle + a)}`;
+    return twice('path', `d="M${x1} ${y1}L${x2} ${y2}M${wing(.5)}L${x2} ${y2}L${wing(-.5)}"`);
+  }
+
+  function move(from, to){
+    state = play(state, {from, to});
+    started = true; selected = -1; targets = []; hint = null;
+    $('board').classList.add('started');
+    // Solo se recomienda en tu turno. La pausa deja dibujar antes de calcular.
+    const position = state;
+    if (state.turn === (flipped ? 'b' : 'w')) setTimeout(() => {
+      if (state !== position) return;
+      hint = recommend(state);
+      render();
+    }, 30);
   }
 
   // Toca una pieza para ver sus movimientos y luego toca el destino.
   $('board').addEventListener('click', e => {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('board').getScreenCTM().inverse());
-    const file = Math.floor(p.x / CELL), rank = 7 - Math.floor((p.y - TOP) / CELL);
-    if (file < 0 || file > 7 || rank < 0 || rank > 7) return;
-    const square = rank * 8 + file;
-    if (targets.includes(square)) {
-      state = play(state, {from: selected, to: square});
-      $('board').classList.add('started');
+    const col = Math.floor(p.x / CELL), row = Math.floor((p.y - TOP) / CELL);
+    if (col < 0 || col > 7 || row < 0 || row > 7) return;
+    // Quien mueve primero lleva blancas: se decide al tocar una pieza de arriba o de abajo.
+    if (!started && (row < 2 || row > 5) && flipped !== row < 2) {
+      flipped = row < 2;
       selected = -1; targets = [];
+    }
+    const square = squareAt(col, row);
+    if (targets.includes(square)) {
+      move(selected, square);
+    } else if (selected < 0 && hint?.to === square) {
+      move(hint.from, hint.to); // atajo: tocar la punta de la flecha
     } else {
       selected = state.board[square]?.[0] === state.turn && square !== selected ? square : -1;
       targets = legalMoves(state).filter(m => m.from === selected).map(m => m.to);
