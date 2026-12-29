@@ -293,6 +293,11 @@
     state = play(state, {from, to});
     started = true; selected = -1; targets = []; hint = null;
     $('board').classList.add('started');
+    if (!legalMoves(state).length) { // mate o ahogado: minimizado hasta que toques la bola
+      request++;
+      setCollapsed(true);
+      return;
+    }
     askHint();
     if (state.turn === (flipped ? 'w' : 'b')) stepAside(); // la jugada fue tuya
   }
