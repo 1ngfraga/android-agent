@@ -26,8 +26,11 @@
   .grid .line { stroke-width: 1; }
   .marks .halo { stroke-width: 7; }
   .marks .line { stroke-width: 3; }
-  #hint .line { stroke: #1e88e5; stroke-width: 4; }
-  #hint.basic .line { stroke: var(--piece-dark); }
+  /* Jugada recomendada: la pieza y su destino parpadean juntos. */
+  .pulse { animation: pulse 3s ease-in-out infinite; }
+  .pulse.captured { animation-delay: -1.5s; } /* al revés, para no encimarse */
+  .basic .pulse .line { stroke-dasharray: 4 4; } /* punteada si no viene de Stockfish */
+  @keyframes pulse { 50% { opacity: 0; } }
 </style>
 </head>
 <body>
@@ -45,7 +48,6 @@
   <g class="grid" id="grid"></g>
   <g id="pieces"></g>
   <g class="marks" id="marks"></g>
-  <g class="marks" id="hint"></g>
 </svg>
 <script>
   // Ventana a todo el ancho de la pantalla, con la proporción del dibujo (738x760),
@@ -244,8 +246,11 @@
     $('grid').innerHTML = twice('path', `d="${d}"`);
   }
   function render(){
-    $('pieces').innerHTML = state.board.map((piece, s) => piece
-      ? `<g class="${piece[0]}" transform="translate(${corner(s)})">${twice('use', `href="#${piece[1]}"`)}</g>` : '').join('');
+    const shown = selected < 0 ? hint : null;
+    const draw = (piece, s, extra = '') => `<g class="${piece[0]} ${extra}" transform="translate(${corner(s)})">${twice('use', `href="#${piece[1]}"`)}</g>`;
+    $('pieces').innerHTML = state.board.map((piece, s) => !piece ? ''
+      : draw(piece, s, s === shown?.from ? 'pulse' : s === shown?.to ? 'pulse captured' : '')).join('')
+      + (shown ? draw(state.board[shown.from], shown.to, 'pulse') : '');
     let marks = '';
     if (selected >= 0) {
       const [x, y] = corner(selected);
@@ -256,15 +261,6 @@
       }
     }
     $('marks').innerHTML = marks;
-    $('hint').innerHTML = hint && selected < 0 ? arrow(hint) : '';
-  }
-
-  // Flecha de la jugada recomendada, de centro a centro.
-  function arrow({from, to}){
-    const [x1, y1] = corner(from).map(v => v + CELL / 2), [x2, y2] = corner(to).map(v => v + CELL / 2);
-    const angle = Math.atan2(y2 - y1, x2 - x1);
-    const wing = a => `${x2 - 24 * Math.cos(angle + a)} ${y2 - 24 * Math.sin(angle + a)}`;
-    return twice('path', `d="M${x1} ${y1}L${x2} ${y2}M${wing(.5)}L${x2} ${y2}L${wing(-.5)}"`);
   }
 
   function move(from, to){
@@ -280,11 +276,11 @@
   }
 
   // Respuesta de Stockfish; id es el número de jugada para el que se pidió.
-  // Si llega vacía se usa el motor básico de la página, con la flecha en gris.
+  // Si llega vacía se usa el motor básico de la página, con línea punteada.
   function onBestMove(id, uci){
     if (id !== played.length) return; // ya se jugó otra cosa
     hint = uci ? {from: NAMES.indexOf(uci.slice(0, 2)), to: NAMES.indexOf(uci.slice(2, 4))} : recommend(state);
-    $('hint').classList.toggle('basic', !uci);
+    $('pieces').classList.toggle('basic', !uci);
     render();
   }
 
@@ -302,7 +298,7 @@
     if (targets.includes(square)) {
       move(selected, square);
     } else if (selected < 0 && hint?.to === square) {
-      move(hint.from, hint.to); // atajo: tocar la punta de la flecha
+      move(hint.from, hint.to); // atajo: tocar el destino recomendado
     } else {
       selected = state.board[square]?.[0] === state.turn && square !== selected ? square : -1;
       targets = legalMoves(state).filter(m => m.from === selected).map(m => m.to);
