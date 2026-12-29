@@ -27,6 +27,7 @@
   .marks .halo { stroke-width: 7; }
   .marks .line { stroke-width: 3; }
   #hint .line { stroke: #1e88e5; stroke-width: 4; }
+  #hint.basic .line { stroke: var(--piece-dark); }
 </style>
 </head>
 <body>
@@ -231,6 +232,8 @@
   const twice = (tag, attrs) => `<${tag} class="halo" ${attrs}/><${tag} class="line" ${attrs}/>`;
   let state = initialState(), selected = -1, targets = [];
   let started = false, hint = null;
+  const THINK_MS = 2300;  // tiempo de Stockfish por jugada
+  const played = [];      // jugadas en notación UCI: e2e4, e7e8q...
 
   function drawGrid(){
     let d = '';
@@ -265,16 +268,24 @@
   }
 
   function move(from, to){
+    const crowns = state.board[from][1] === 'p' && (to < 8 || to > 55);
+    played.push(NAMES[from] + NAMES[to] + (crowns ? 'q' : ''));
     state = play(state, {from, to});
     started = true; selected = -1; targets = []; hint = null;
     $('board').classList.add('started');
-    // Solo se recomienda en tu turno. La pausa deja dibujar antes de calcular.
-    const position = state;
-    if (state.turn === (flipped ? 'b' : 'w')) setTimeout(() => {
-      if (state !== position) return;
-      hint = recommend(state);
-      render();
-    }, 30);
+    // Solo se recomienda en tu turno.
+    if (state.turn !== (flipped ? 'b' : 'w')) return;
+    if (window.Flotante?.bestMove) Flotante.bestMove(played.join(' '), THINK_MS, played.length);
+    else setTimeout(onBestMove, 30, played.length, '');
+  }
+
+  // Respuesta de Stockfish; id es el número de jugada para el que se pidió.
+  // Si llega vacía se usa el motor básico de la página, con la flecha en gris.
+  function onBestMove(id, uci){
+    if (id !== played.length) return; // ya se jugó otra cosa
+    hint = uci ? {from: NAMES.indexOf(uci.slice(0, 2)), to: NAMES.indexOf(uci.slice(2, 4))} : recommend(state);
+    $('hint').classList.toggle('basic', !uci);
+    render();
   }
 
   // Toca una pieza para ver sus movimientos y luego toca el destino.
