@@ -108,5 +108,23 @@
   });
   refresh();
 </script>
+<script>
+  // Solo desarrollo: recarga la página cuando cambia el archivo en el servidor.
+  (() => {
+    let current = null;
+    async function check(){
+      try {
+        const response = await fetch(location.href, {cache: 'no-store'});
+        if (response.ok) {
+          const text = await response.text();
+          if (current !== null && text && text !== current) { location.reload(); return; }
+          current = text;
+        }
+      } catch (e) { /* servidor caído: se reintenta en la próxima vuelta */ }
+      setTimeout(check, 2000);
+    }
+    check();
+  })();
+</script>
 </body>
 </html>
