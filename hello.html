@@ -9,12 +9,11 @@
   html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; }
   /* Bola translúcida de 24px; el área que se toca es de 32px. */
   .ball { display: block; box-sizing: border-box; width: 32px; height: 32px; margin: 0; padding: 0; border: 4px solid transparent; border-radius: 50%; background: rgba(30, 30, 30, .5) padding-box; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); appearance: none; -webkit-appearance: none; outline: none; -webkit-tap-highlight-color: transparent; }
-  /* Reiniciar: arrastrar la bola a la izquierda y sostenerla 3 s mientras se llena. */
-  #reset { position: absolute; top: 0; right: 48px; touch-action: none; transition: transform .2s; }
-  #reset.dragging { transition: none; }
-  #reset::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: rgba(255, 255, 255, .8); transform: scale(0); }
-  #reset.holding::before { transform: scale(1); transition: transform 3s linear; }
-  .collapsed #board, .collapsed #reset { display: none; }
+  /* Deshacer: arrastrar la bola a la derecha y sostenerla; se llena en cada paso. */
+  #toggle { position: relative; z-index: 1; touch-action: none; transition: transform .2s; }
+  #toggle.dragging { transition: none; }
+  #toggle::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: rgba(255, 255, 255, .8); transform: scale(0); }
+  .collapsed #board { display: none; }
   #board { width: 100vw; height: calc(100vw * 760 / 738); }
   svg { display: block; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   svg * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -39,8 +38,7 @@
 </style>
 </head>
 <body>
-<button id="toggle" class="ball" type="button" aria-label="Colapsar o expandir el tablero"></button>
-<button id="reset" class="ball" type="button" aria-label="Reiniciar: arrastra a la izquierda y sostén 3 segundos"></button>
+<button id="toggle" class="ball" type="button" aria-label="Colapsar o expandir el tablero. Arrastra a la derecha y sostén para deshacer jugadas"></button>
 <svg id="board" viewBox="0 0 738 760">
   <defs>
     <!-- Siluetas de las piezas, dibujadas en una casilla de 92x92. -->
@@ -62,18 +60,19 @@
   const screenPx = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio);
   const buttonPx = Math.round(32 * devicePixelRatio);
   function fitWindow(){
-    if (document.body.classList.contains('collapsed')) window.Flotante?.resize(buttonPx, buttonPx);
+    const collapsed = document.body.classList.contains('collapsed');
+    // Con el tablero abierto, arrastrar la bola deshace; colapsada, mueve la ventana.
+    window.Flotante?.setPageZone?.(0, 0, collapsed ? 0 : buttonPx, collapsed ? 0 : buttonPx);
+    if (collapsed) window.Flotante?.resize(buttonPx, buttonPx);
     else window.Flotante?.resize(screenPx, buttonPx + Math.round(screenPx * 760 / 738));
   }
+  let ballDragged = false; // el "click" que sigue a un arrastre no cuenta
   document.getElementById('toggle').addEventListener('click', () => {
+    if (ballDragged) return;
     document.body.classList.toggle('collapsed');
     fitWindow();
   });
   fitWindow();
-  // La bola va a 48px de la orilla: más cerca, el teléfono toma el arrastre como
-  // gesto de "atrás" o abre su panel lateral.
-  const resetRight = screenPx - Math.round(48 * devicePixelRatio);
-  window.Flotante?.setPageZone?.(resetRight - buttonPx, 0, resetRight, buttonPx);
 </script>
 <script id="engine">
   // Reglas. Casillas 0..63 (a1=0, h8=63); piezas como 'wp', 'bk'.
@@ -246,6 +245,7 @@
   let started = false, hint = null;
   const THINK_MS = 2300;  // tiempo de Stockfish por jugada
   let request = 0;        // última petición al motor; las respuestas viejas se ignoran
+  const past = [];        // posiciones anteriores, para deshacer
   const played = [];      // jugadas en notación UCI: e2e4, e7e8q...
 
   function drawGrid(){
@@ -277,12 +277,17 @@
   function move(from, to){
     const crowns = state.board[from][1] === 'p' && (to < 8 || to > 55);
     played.push(NAMES[from] + NAMES[to] + (crowns ? 'q' : ''));
+    past.push(state);
     state = play(state, {from, to});
     started = true; selected = -1; targets = []; hint = null;
     $('board').classList.add('started');
+    askHint();
+  }
+
+  // Solo se recomienda en tu turno.
+  function askHint(){
     request++;
-    // Solo se recomienda en tu turno.
-    if (state.turn !== (flipped ? 'b' : 'w')) return;
+    if (!started || state.turn !== (flipped ? 'b' : 'w')) return;
     if (window.Flotante?.bestMove) Flotante.bestMove(played.join(' '), THINK_MS, request);
     else setTimeout(onBestMove, 30, request, '');
   }
@@ -296,38 +301,59 @@
     render();
   }
 
-  function newGame(){
-    state = initialState(); played.length = 0; request++;
-    started = false; flipped = false; hint = null; selected = -1; targets = [];
-    $('board').classList.remove('started');
+  // Regresa una jugada. Al llegar al inicio ya no se sabe quién lleva blancas.
+  function undo(){
+    if (!past.length) return;
+    state = past.pop(); played.pop();
+    request++; hint = null; selected = -1; targets = [];
+    if (!past.length) {
+      started = false; flipped = false;
+      $('board').classList.remove('started');
+    }
     render();
   }
 
-  // Bola de reinicio: solo cuenta mientras está hasta la izquierda de su recorrido.
+  // Bola: sostenida a la derecha deshace una jugada al segundo, otra al siguiente,
+  // y cada vez más rápido hasta dejar el tablero como nuevo.
   {
-    const TRAVEL = 72, HOLD_MS = 3000, ball = $('reset');
-    let startX = null, timer = null;
+    const TRAVEL = 72, FIRST_MS = 1000, FASTER = .75, FASTEST_MS = 60;
+    const ball = $('toggle');
+    let startX = null, timer = null, fill = null, undone = 0;
+    const step = () => {
+      if (!past.length) return;
+      const wait = Math.max(FASTEST_MS, FIRST_MS * FASTER ** Math.max(0, undone - 1));
+      fill?.cancel();
+      fill = ball.animate([{transform: 'scale(0)'}, {transform: 'scale(1)'}],
+        {duration: wait, fill: 'forwards', pseudoElement: '::before'});
+      timer = setTimeout(() => { undo(); undone++; step(); }, wait);
+    };
     const hold = on => {
       if (on === (timer !== null)) return;
-      ball.classList.toggle('holding', on);
-      clearTimeout(timer);
-      timer = on ? setTimeout(() => { release(); newGame(); }, HOLD_MS) : null;
+      if (on) { step(); return; }
+      clearTimeout(timer); timer = null;
+      fill?.cancel();
+      if (undone) askHint(); // la recomendación se pide al terminar, no en cada paso
+      undone = 0;
     };
     const release = () => {
+      if (startX === null) return;
       hold(false);
       startX = null;
       ball.classList.remove('dragging');
       ball.style.transform = '';
     };
     ball.addEventListener('pointerdown', e => {
+      ballDragged = false;
+      if (document.body.classList.contains('collapsed')) return;
       startX = e.clientX;
       ball.setPointerCapture(e.pointerId);
       ball.classList.add('dragging');
     });
     ball.addEventListener('pointermove', e => {
       if (startX === null) return;
-      const moved = Math.min(TRAVEL, Math.max(0, startX - e.clientX));
-      ball.style.transform = `translateX(${-moved}px)`;
+      const moved = Math.min(TRAVEL, Math.max(0, e.clientX - startX));
+      if (moved > 8) ballDragged = true;
+      ball.style.transform = `translateX(${moved}px)`;
       hold(moved > TRAVEL - 10);
     });
     ball.addEventListener('pointerup', release);
