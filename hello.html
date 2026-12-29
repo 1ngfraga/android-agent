@@ -8,6 +8,8 @@
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: transparent !important; color: #e8e9eb; font: 13px system-ui, sans-serif; }
+  /* Borde que marca el área completa de la ventana; no bloquea los toques. */
+  body::after { content: ""; position: fixed; inset: 0; border: 1px solid #90969c; pointer-events: none; }
   .strip { display: flex; align-items: stretch; width: 100%; max-width: 440px; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
   button, .recommendation {
